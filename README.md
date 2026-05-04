@@ -35,6 +35,7 @@ stages 1–4 are static geometries. stages 5–7 grow over time at a rate contro
 | **E1** | stage of life (1–7) |
 | **E2** | golden angle (90°–180°, in 0.1° steps) |
 | **E3** | growth rate (births per minute, 1–60) |
+| **K1 held + E2** | octave shift (−3 to +3) |
 | **K2** | manually birth a petal at a random position |
 | **K3 tap** | harvest — radial arpeggio of all currently-living petals |
 | **K3 hold** | freeze growth (toggles; held > 0.4s) |
@@ -72,6 +73,7 @@ footer shows the current stage name and live petal count. an asterisk appears wh
 | growth | births per minute (1–60) |
 | angle | golden angle in 0.1° steps (90.0°–180.0°) |
 | root hz | tuning root (55–440 Hz) |
+| octave | global octave shift (−3 to +3) |
 
 ### voice
 standard PolyPerc controls — amp, release, cutoff, pulse width, gain.

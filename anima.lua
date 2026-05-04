@@ -30,6 +30,8 @@ local golden_angle = 137.5
 local growth_rate = 6
 local frozen = false
 local k3_held_at = 0
+local k1_held = false
+local octave_shift = 0
 
 local petals = {}
 local seed_env = 0
@@ -45,7 +47,7 @@ local function hz_for_petal(p)
   local norm = (p.angle % 360) / 360
   local degree = (math.floor(norm * #scale) % #scale) + 1
   local oct = math.max(0, math.floor(p.r / 14))
-  return root_hz * scale[degree] * (2 ^ oct)
+  return root_hz * scale[degree] * (2 ^ (oct + octave_shift))
 end
 
 local function birth(angle, r)
@@ -149,6 +151,10 @@ function init()
     min = 55, max = 440, default = 110,
     action = function(v) root_hz = v end}
 
+  params:add{type = "number", id = "octave_shift", name = "octave",
+    min = -3, max = 3, default = 0,
+    action = function(v) octave_shift = v end}
+
   params:add_separator("voice")
   params:add{type = "control", id = "amp", name = "amp",
     controlspec = controlspec.new(0, 1, 'lin', 0, 0.4, ''),
@@ -178,7 +184,9 @@ function init()
 end
 
 function key(n, z)
-  if n == 2 and z == 1 then
+  if n == 1 then
+    k1_held = (z == 1)
+  elseif n == 2 and z == 1 then
     local angle = math.random() * 360
     local r = 12 + math.random() * 22
     birth(angle, r)
@@ -207,7 +215,9 @@ end
 
 function enc(n, d)
   if n == 1 then params:delta("stage", d)
-  elseif n == 2 then params:delta("golden_angle_x10", d)
+  elseif n == 2 then
+    if k1_held then params:delta("octave_shift", d)
+    else params:delta("golden_angle_x10", d) end
   elseif n == 3 then params:delta("growth_rate", d)
   end
 end
@@ -250,6 +260,12 @@ function redraw()
   screen.level(frozen and 8 or 4)
   screen.move(2, 62)
   screen.text(stage .. " " .. stage_names[stage] .. (frozen and " *" or ""))
+  if octave_shift ~= 0 then
+    screen.level(k1_held and 12 or 6)
+    screen.move(108, 62)
+    screen.text_right((octave_shift > 0 and "+" or "") .. octave_shift .. "oct")
+  end
+  screen.level(frozen and 8 or 4)
   screen.move(126, 62)
   screen.text_right(#petals)
 
