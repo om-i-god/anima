@@ -89,20 +89,20 @@ a real seed head), with per-stage treatment:
 
 ## Camera controls
 
-- **Auto-orbit** always alive: `yaw` advances by `orbit_speed` each frame
-  (scaled to the ~30fps redraw, so deg/s reads true).
-- **K1 + E1** → orbit speed.
-- **K1 + E3** → tilt (pitch).
-- **K1 + E2** → octave (unchanged).
-- Bare **E1 / E2 / E3** unchanged (stage / golden angle / growth).
+**Revised during implementation (2026-05-24):** the planned manual K1 combos
+were dropped in favour of a fully **autonomous camera** — it rotates on its own
+loop with no input. This kept the encoder mappings unchanged and made the view
+feel alive by default.
 
-Two new params:
+- **Yaw** advances continuously by `orbit_speed` each frame (scaled to the
+  ~30fps redraw, so deg/s reads true).
+- **Pitch** bobs on a slow sine: `TILT_BASE ± TILT_AMP` over a ~25s period,
+  so the dome tilts between near-top-down and a shallower angle as it spins.
+- `enc()` and all key/gamepad mappings are unchanged.
 
-- `orbit (deg/s)` — default 12, range e.g. 0…120.
-- `tilt (deg)` — default 35, clamped ~−10…80.
+One new param:
 
-The `enc()` handler gains K1+E1 and K1+E3 branches alongside the existing
-K1+E2=octave branch.
+- `orbit (deg/s)` — default 18, range 0…120 (spin speed; tilt bob is internal).
 
 ## Render pipeline & depth cues
 

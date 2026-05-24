@@ -58,9 +58,11 @@ new petals trigger immediately. existing petals pulse at periods drawn from the 
 
 ## visual
 
-128×64 OLED. the seed sits at the center, brightening every 16 ticks. petals are circles whose brightness scales with envelope — just-sounded petals glow, decaying petals dim. in metatron's cube stage, dim lines connect every petal pair under the petals themselves, drawing the cube as it forms.
+128×64 OLED, rendered in 3D. the phyllotactic spiral is lifted onto a dome — a real sunflower seed-head — that the camera orbits and tilts on its own loop, no input required. petals near the camera read larger and brighter; far ones shrink and dim, and near dots pass over far ones as the dome turns. the seed pulses at center; each petal's brightness tracks its envelope, so just-sounded petals glow.
 
-footer shows the current stage name and live petal count. an asterisk appears when growth is frozen.
+stage 6 (flower of life) draws a small 3D ring around each petal; stage 7 (metatron's cube) connects every petal pair into a rotating 3D wireframe with the dots riding on top.
+
+footer shows the current stage name and live petal count. an asterisk appears when growth is frozen. orbit speed is tunable in PARAMS.
 
 ---
 
@@ -74,6 +76,11 @@ footer shows the current stage name and live petal count. an asterisk appears wh
 | angle | golden angle in 0.1° steps (90.0°–180.0°) |
 | root hz | tuning root (55–440 Hz) |
 | octave | global octave shift (−3 to +3) |
+
+### camera
+| param | description |
+|---|---|
+| orbit | auto-orbit spin speed in deg/s (0–120; the camera also bobs its tilt on its own) |
 
 ### voice
 standard PolyPerc controls — amp, release, cutoff, pulse width, gain.
