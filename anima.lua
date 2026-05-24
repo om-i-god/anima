@@ -15,8 +15,9 @@
 
 engine.name = "PolyPerc"
 
+local Proj = include("anima/lib/proj3d")
+
 local PHI = (1 + math.sqrt(5)) / 2
-local CENTER_X, CENTER_Y = 64, 32
 local MAX_PETALS = 24
 
 local stage = 5
@@ -32,6 +33,15 @@ local frozen = false
 local k3_held_at = 0
 local k1_held = false
 local octave_shift = 0
+
+-- camera state (3D render) — auto-rotates on its own loop, no manual control
+local cam_yaw = 0
+local cam_pitch = math.rad(35)
+local cam_phase = 0
+local orbit_speed = 18   -- yaw spin, deg/s (tunable in PARAMS)
+local TILT_BASE = 35     -- pitch centre, deg
+local TILT_AMP  = 18     -- pitch bob amplitude, deg (tilts 17°..53°)
+local TILT_W    = 0.25   -- pitch bob rate, rad/s (~25s period)
 
 local petals = {}
 local seed_env = 0
@@ -245,6 +255,11 @@ function init()
     min = -3, max = 3, default = 0,
     action = function(v) octave_shift = v end}
 
+  params:add_separator("camera")
+  params:add{type = "number", id = "orbit_speed", name = "orbit (deg/s)",
+    min = 0, max = 120, default = 18,
+    action = function(v) orbit_speed = v end}
+
   params:add_separator("voice")
   params:add{type = "control", id = "amp", name = "amp",
     controlspec = controlspec.new(0, 1, 'lin', 0, 0.4, ''),
@@ -392,33 +407,65 @@ function redraw()
   screen.clear()
   screen.aa(0)
 
-  -- metatron lines under everything else
+  -- autonomous camera: continuous yaw spin + slow pitch bob (redraw runs ~30fps)
+  cam_yaw = (cam_yaw + math.rad(orbit_speed) / 30) % (2 * math.pi)
+  cam_phase = cam_phase + 1 / 30
+  cam_pitch = math.rad(TILT_BASE + TILT_AMP * math.sin(cam_phase * TILT_W))
+  local cam = Proj.cam(cam_yaw, cam_pitch)
+  local f_ref = Proj.FOCAL / Proj.CAM_DIST
+
+  -- stage 7: metatron's cube as a projected 3D wireframe, drawn underneath
   if stage == 7 then
     for i = 1, #petals do
       for j = i + 1, #petals do
         local pa, pb = petals[i], petals[j]
-        local ax = CENTER_X + pa.r * math.cos(math.rad(pa.angle))
-        local ay = CENTER_Y + pa.r * math.sin(math.rad(pa.angle))
-        local bx = CENTER_X + pb.r * math.cos(math.rad(pb.angle))
-        local by = CENTER_Y + pb.r * math.sin(math.rad(pb.angle))
-        screen.level(2)
-        screen.move(ax, ay); screen.line(bx, by); screen.stroke()
+        local ax, ay, az = Proj.world(pa.angle, pa.r, stage)
+        local bx, by, bz = Proj.world(pb.angle, pb.r, stage)
+        local sax, say, fa = Proj.project(ax, ay, az, cam)
+        local sbx, sby, fb = Proj.project(bx, by, bz, cam)
+        if sax and sbx then
+          local near = ((fa + fb) * 0.5) / f_ref
+          screen.level(util.clamp(math.floor(2 * near + 0.5), 1, 5))
+          screen.move(sax, say); screen.line(sbx, sby); screen.stroke()
+        end
       end
     end
   end
 
-  -- the seed at center
-  screen.level(math.floor(4 + seed_env * 11))
-  screen.circle(CENTER_X, CENTER_Y, 1.5)
-  screen.fill()
-
-  -- petals
+  -- collect drawable dots (center seed + petals) with their depth factor
+  local dots = {}
+  local ssx, ssy, sf = Proj.project(0, Proj.profile(0, stage), 0, cam)
+  if ssx then dots[#dots + 1] = {x = ssx, y = ssy, f = sf, env = seed_env, seed = true} end
   for _, p in ipairs(petals) do
-    local x = CENTER_X + p.r * math.cos(math.rad(p.angle))
-    local y = CENTER_Y + p.r * math.sin(math.rad(p.angle))
-    local lvl = math.floor(3 + p.env * 12)
+    local wx, wy, wz = Proj.world(p.angle, p.r, stage)
+    local px, py, pf = Proj.project(wx, wy, wz, cam)
+    if px then dots[#dots + 1] = {x = px, y = py, f = pf, env = p.env} end
+
+    -- stage 6: a small 3D ring around each petal (flat at the petal's height)
+    if stage == 6 then
+      local prev_x, prev_y
+      for k = 0, 6 do
+        local a = math.rad(k * 60)
+        local rsx, rsy = Proj.project(wx + 4 * math.cos(a), wy, wz + 4 * math.sin(a), cam)
+        if rsx and prev_x then
+          screen.level(3)
+          screen.move(prev_x, prev_y); screen.line(rsx, rsy); screen.stroke()
+        end
+        prev_x, prev_y = rsx, rsy
+      end
+    end
+  end
+
+  -- painter's algorithm: far (small f) first so near dots overlap far ones
+  table.sort(dots, function(a, b) return a.f < b.f end)
+
+  for _, d in ipairs(dots) do
+    local near = d.f / f_ref
+    local lvl  = util.clamp(math.floor((2 + d.env * 11) * near + 0.5), 1, 15)
+    local rad  = math.max(0.5, (0.8 + d.env * 1.3) * near)
+    if d.seed then rad = math.max(1.0, 1.5 * near) end
     screen.level(lvl)
-    screen.circle(x, y, 1.2 + p.env * 1.3)
+    screen.circle(d.x, d.y, rad)
     screen.fill()
   end
 
