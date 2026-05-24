@@ -43,6 +43,16 @@ local scale = {1/1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8}
 local root_hz = 110
 local fibs = {1, 1, 2, 3, 5, 8, 13, 21}
 
+-- controller modifier state
+-- L2/R2 are analog triggers → toggle on rising edge (avoids drift)
+-- X is a face button → hold
+local ctl_l2 = false
+local ctl_r2 = false
+local ctl_x  = false
+local _l2_prev = false
+local _r2_prev = false
+local _btn_pressed = {}
+
 local function hz_for_petal(p)
   local norm = (p.angle % 360) / 360
   local degree = (math.floor(norm * #scale) % #scale) + 1
@@ -79,6 +89,86 @@ local function stage_init(s)
   elseif s == 4 then
     for i = 0, 5 do birth(i * 60, 22) end
   end
+end
+
+-- D-pad routing through modifier layers
+-- axis='X' (left/right), axis='Y' (up/down); sign=-1/1
+-- convention: right/up = positive delta
+local function hid_dpad(axis, sign)
+  if sign == 0 then return end
+  local d = (axis == "Y") and -sign or sign
+
+  if ctl_l2 then
+    if axis == "Y" then params:delta("cutoff", d)
+    else params:delta("golden_angle_x10", d * 5) end
+
+  elseif ctl_r2 then
+    if axis == "Y" then params:delta("amp", d)
+    else params:delta("release", d) end
+
+  elseif ctl_x then
+    if axis == "Y" then params:delta("pw", d)
+    else params:delta("gain", d) end
+
+  else
+    if axis == "X" then params:delta("octave_shift", d)
+    else params:delta("growth_rate", d) end
+  end
+end
+
+-- short value strings for HUD
+local function fmt_val(id)
+  local v = params:get(id)
+  if id == "cutoff" then
+    if v >= 1000 then return string.format("%.1fk", v / 1000)
+    else return string.format("%d", math.floor(v)) end
+  elseif id == "golden_angle_x10" then
+    return string.format("%.1f", v / 10) .. "°"
+  elseif id == "amp" then
+    return string.format("%.2f", v)
+  elseif id == "release" then
+    return string.format("%.1fs", v)
+  elseif id == "pw" then
+    return string.format("%d%%", math.floor(v))
+  elseif id == "gain" then
+    return string.format("%.1f", v)
+  end
+  return tostring(v)
+end
+
+local HUD_LAYERS = {
+  l2 = { label="L2", ud={"cut","cutoff"}, lr={"ang","golden_angle_x10"} },
+  r2 = { label="R2", ud={"amp","amp"},    lr={"rel","release"} },
+  x  = { label="X",  ud={"pw","pw"},      lr={"gain","gain"} },
+}
+
+local function draw_hud()
+  local layer
+  if ctl_l2 then layer = HUD_LAYERS.l2
+  elseif ctl_r2 then layer = HUD_LAYERS.r2
+  elseif ctl_x  then layer = HUD_LAYERS.x
+  else return end
+
+  local bx, by, bw, bh = 79, 1, 48, 24
+
+  screen.level(0)
+  screen.rect(bx, by, bw, bh)
+  screen.fill()
+
+  screen.level(4)
+  screen.rect(bx, by, bw, bh)
+  screen.stroke()
+
+  screen.level(15)
+  screen.move(bx + bw / 2, by + 8)
+  screen.text_center(layer.label)
+
+  screen.level(9)
+  screen.move(bx + 3, by + 16)
+  screen.text("↕ " .. layer.ud[1] .. " " .. fmt_val(layer.ud[2]))
+
+  screen.move(bx + 3, by + 23)
+  screen.text("↔ " .. layer.lr[1] .. " " .. fmt_val(layer.lr[2]))
 end
 
 local function beat_loop()
@@ -199,7 +289,6 @@ function key(n, z)
       end)
     else
       if util.time() - k3_held_at < 0.4 then
-        -- short tap = harvest
         clock.run(function()
           for _, p in ipairs(petals) do
             engine.hz(hz_for_petal(p))
@@ -219,6 +308,83 @@ function enc(n, d)
     if k1_held then params:delta("octave_shift", d)
     else params:delta("golden_angle_x10", d) end
   elseif n == 3 then params:delta("growth_rate", d)
+  end
+end
+
+-- controller: D-pad
+function gamepad.dpad(axis, sign)
+  hid_dpad(axis, sign)
+end
+
+-- controller: face buttons + bumpers
+-- L2/R2 button events unreliable on SN30 Pro Xbox profile; handled in gamepad.analog
+function gamepad.button(button, state)
+  local pressed = state == true or state == 1
+
+  -- X is a hold modifier: track both press and release
+  if button == "X" then
+    ctl_x = pressed
+    return
+  end
+
+  -- L2/R2 come through analog — ignore their button events to avoid clobbering toggle state
+  if button == "L2" or button == "R2" then return end
+
+  -- fire actions only on rising edge
+  local prev = _btn_pressed[button] or false
+  _btn_pressed[button] = pressed
+  if not (pressed and not prev) then return end
+
+  if button == "A" then
+    local angle = math.random() * 360
+    local r = 12 + math.random() * 22
+    birth(angle, r)
+
+  elseif button == "B" then
+    clock.run(function()
+      for _, p in ipairs(petals) do
+        engine.hz(hz_for_petal(p))
+        p.env = 1.0
+        clock.sleep(0.06)
+      end
+    end)
+
+  elseif button == "Y" then
+    frozen = not frozen
+
+  elseif button == "L1" then
+    params:delta("stage", -1)
+
+  elseif button == "R1" then
+    params:delta("stage", 1)
+  end
+end
+
+-- controller: analog triggers → L2/R2 toggle on rising edge
+function gamepad.analog(sensor_axis, val, half_reso)
+  if sensor_axis == "triggerleft" then
+    local now = (val / half_reso) > 0.2
+    if now and not _l2_prev then
+      if ctl_l2 then
+        ctl_l2 = false
+      else
+        ctl_l2 = true
+        ctl_r2 = false
+      end
+    end
+    _l2_prev = now
+
+  elseif sensor_axis == "triggerright" then
+    local now = (val / half_reso) > 0.2
+    if now and not _r2_prev then
+      if ctl_r2 then
+        ctl_r2 = false
+      else
+        ctl_r2 = true
+        ctl_l2 = false
+      end
+    end
+    _r2_prev = now
   end
 end
 
@@ -268,6 +434,8 @@ function redraw()
   screen.level(frozen and 8 or 4)
   screen.move(126, 62)
   screen.text_right(#petals)
+
+  draw_hud()
 
   screen.update()
 end
