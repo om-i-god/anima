@@ -13,8 +13,8 @@ Proj.NEAR     = 4      -- near clip; points at/behind this are culled
 -- per-stage dome shape: peak height at center, curvature falloff.
 -- index = stage (1..7). gentle dome for the classic early forms,
 -- full dome for phyllotaxis/flower, vertices-on-dome for metatron.
-Proj.PEAK  = {6, 8, 9, 10, 16, 16, 14}
-Proj.CURVE = {0.010, 0.012, 0.012, 0.013, 0.018, 0.018, 0.016}
+Proj.PEAK  = {8, 10, 11, 13, 20, 20, 18}
+Proj.CURVE = {0.016, 0.018, 0.018, 0.020, 0.028, 0.028, 0.025}
 
 -- dome height at radial distance r for a stage
 function Proj.profile(r, stage)

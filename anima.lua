@@ -38,7 +38,7 @@ local octave_shift = 0
 local cam_yaw = 0
 local cam_pitch = math.rad(35)
 local cam_phase = 0
-local orbit_speed = 18   -- yaw spin, deg/s (tunable in PARAMS)
+local orbit_speed = 28   -- yaw spin, deg/s (tunable in PARAMS)
 local TILT_BASE = 35     -- pitch centre, deg
 local TILT_AMP  = 18     -- pitch bob amplitude, deg (tilts 17°..53°)
 local TILT_W    = 0.25   -- pitch bob rate, rad/s (~25s period)
@@ -257,7 +257,7 @@ function init()
 
   params:add_separator("camera")
   params:add{type = "number", id = "orbit_speed", name = "orbit (deg/s)",
-    min = 0, max = 120, default = 18,
+    min = 0, max = 120, default = 28,
     action = function(v) orbit_speed = v end}
 
   params:add_separator("voice")
