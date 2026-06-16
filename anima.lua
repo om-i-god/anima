@@ -249,6 +249,30 @@ local function beat_loop()
         end
       end
     end
+
+    -- stage 8: torus flow sequencer — playhead meridian sweeps, petals fire on crossing
+    if stage == 8 then
+      if not frozen then
+        local step = flow_speed * 360 / 16   -- 16 ticks per bar
+        local prev = playhead
+        playhead = (playhead + step) % 360
+        for _, p in ipairs(petals) do
+          if p.toroidal then
+            local crossed
+            if prev <= playhead then
+              crossed = (p.toroidal > prev and p.toroidal <= playhead)
+            else
+              -- wrapped past 360
+              crossed = (p.toroidal > prev or p.toroidal <= playhead)
+            end
+            if crossed then
+              engine.hz(hz_for_petal(p))
+              p.env = 1.0
+            end
+          end
+        end
+      end
+    end
   end
 end
 
@@ -276,6 +300,11 @@ function init()
   params:add{type = "number", id = "octave_shift", name = "octave",
     min = -3, max = 3, default = 0,
     action = function(v) octave_shift = v end}
+
+  params:add{type = "number", id = "flow_speed",
+    name = "flow (rev/bar)",
+    min = 1, max = 16, default = 4,
+    action = function(v) flow_speed = v end}
 
   params:add_separator("camera")
   params:add{type = "number", id = "orbit_speed", name = "orbit (deg/s)",
