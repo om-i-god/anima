@@ -68,11 +68,24 @@ local _l2_prev = false
 local _r2_prev = false
 local _btn_pressed = {}
 
-local function hz_for_petal(p)
+local function hz_for_petal_dome(p)
   local norm = (p.angle % 360) / 360
   local degree = (math.floor(norm * #scale) % #scale) + 1
   local oct = math.max(0, math.floor(p.r / 14))
   return root_hz * scale[degree] * (2 ^ (oct + octave_shift))
+end
+
+local function hz_for_petal_torus(p)
+  local degree = (math.floor((p.poloidal % 360) / 360 * #scale) % #scale) + 1
+  local oct = math.floor((p.toroidal % 360) / 360 * OCT_SPAN)
+  return root_hz * scale[degree] * (2 ^ (oct + octave_shift))
+end
+
+local function hz_for_petal(p)
+  if stage == 8 and p.toroidal then
+    return hz_for_petal_torus(p)
+  end
+  return hz_for_petal_dome(p)
 end
 
 local function birth(angle, r)
