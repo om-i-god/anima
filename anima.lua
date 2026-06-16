@@ -382,7 +382,9 @@ function enc(n, d)
   elseif n == 2 then
     if k1_held then params:delta("octave_shift", d)
     else params:delta("golden_angle_x10", d) end
-  elseif n == 3 then params:delta("growth_rate", d)
+  elseif n == 3 then
+    if k1_held then params:delta("flow_speed", d)
+    else params:delta("growth_rate", d) end
   end
 end
 
