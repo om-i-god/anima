@@ -256,10 +256,13 @@ local function beat_loop()
         local step = flow_speed * 360 / 16   -- 16 ticks per bar
         local prev = playhead
         playhead = (playhead + step) % 360
+        local full = step >= 360             -- a full revolution this tick: sweep everything
         for _, p in ipairs(petals) do
           if p.toroidal then
             local crossed
-            if prev <= playhead then
+            if full then
+              crossed = true
+            elseif prev <= playhead then
               crossed = (p.toroidal > prev and p.toroidal <= playhead)
             else
               -- wrapped past 360
@@ -280,7 +283,7 @@ function init()
   params:add_separator("anima")
 
   params:add{type = "number", id = "stage", name = "stage",
-    min = 1, max = 7, default = 5,
+    min = 1, max = 8, default = 5,
     action = function(v) stage = v; stage_init(v) end}
 
   params:add{type = "number", id = "growth_rate",
