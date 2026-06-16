@@ -62,5 +62,29 @@ do
         math.abs(sxFar - P.CX) < math.abs(sxNear - P.CX))
 end
 
+-- world_torus: poloidal 0 sits on the outer equator (ringR = R + r)
+do
+  local R, rm = 22, 9
+  local x0, y0, z0 = P.world_torus(0, 0, R, rm)
+  check("torus tor0 pol0 -> +x outer", approx(x0, R + rm) and approx(z0, 0, 1e-6))
+  check("torus pol0 -> y on equator", approx(y0, 0, 1e-6))
+  -- poloidal 90 lifts to the top of the tube, radius back to R
+  local x9, y9, z9 = P.world_torus(0, 90, R, rm)
+  check("torus pol90 -> top y", approx(y9, rm))
+  check("torus pol90 -> ringR == R", approx(x9, R, 1e-6) and approx(z9, 0, 1e-6))
+  -- toroidal 90 swings the outer equator point onto +z
+  local xt, _, zt = P.world_torus(90, 0, R, rm)
+  check("torus tor90 -> +z", approx(xt, 0, 1e-6) and approx(zt, R + rm))
+  -- every surface point stays within [R-r, R+r] of the vertical axis
+  local xa, _, za = P.world_torus(217, 143, R, rm)
+  local axis_dist = math.sqrt(xa * xa + za * za)
+  check("torus point within tube band",
+        axis_dist >= R - rm - 1e-6 and axis_dist <= R + rm + 1e-6)
+end
+
+-- PEAK/CURVE arrays cover all 8 stages (index-safety for stage 8)
+check("PEAK has 8 entries", #P.PEAK == 8)
+check("CURVE has 8 entries", #P.CURVE == 8)
+
 print(string.format("\n%d failure(s)", fails))
 os.exit(fails == 0 and 0 or 1)

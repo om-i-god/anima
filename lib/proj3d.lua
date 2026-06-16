@@ -11,10 +11,11 @@ Proj.FOCAL    = 95     -- focal length in px (~= CAM_DIST -> unit object near sc
 Proj.NEAR     = 4      -- near clip; points at/behind this are culled
 
 -- per-stage dome shape: peak height at center, curvature falloff.
--- index = stage (1..7). gentle dome for the classic early forms,
--- full dome for phyllotaxis/flower, vertices-on-dome for metatron.
-Proj.PEAK  = {8, 10, 11, 13, 20, 20, 18}
-Proj.CURVE = {0.016, 0.018, 0.018, 0.020, 0.028, 0.028, 0.025}
+-- index = stage (1..8). gentle dome for the classic early forms,
+-- full dome for phyllotaxis/flower, vertices-on-dome for metatron;
+-- stage 8 (torus) ignores profile() and uses Proj.world_torus instead.
+Proj.PEAK  = {8, 10, 11, 13, 20, 20, 18, 0}
+Proj.CURVE = {0.016, 0.018, 0.018, 0.020, 0.028, 0.028, 0.025, 0.020}
 
 -- dome height at radial distance r for a stage
 function Proj.profile(r, stage)
@@ -27,6 +28,16 @@ end
 function Proj.world(angle_deg, r, stage)
   local a = math.rad(angle_deg)
   return r * math.cos(a), Proj.profile(r, stage), r * math.sin(a)
+end
+
+-- world position of a point on a torus surface centered at the origin.
+-- toroidal = angle around the big loop (the hole); poloidal = angle around
+-- the tube cross-section. R = major radius, r = minor (tube) radius.
+function Proj.world_torus(toroidal_deg, poloidal_deg, R, r)
+  local t = math.rad(toroidal_deg)
+  local p = math.rad(poloidal_deg)
+  local ringR = R + r * math.cos(p)
+  return ringR * math.cos(t), r * math.sin(p), ringR * math.sin(t)
 end
 
 -- precompute camera trig once per frame
