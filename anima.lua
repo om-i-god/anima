@@ -132,7 +132,7 @@ local function hid_dpad(axis, sign)
 
   if ctl_l2 then
     if axis == "Y" then params:delta("cutoff", d)
-    else params:delta("golden_angle_x10", d * 5) end
+    else params:delta("flow_speed", d) end
 
   elseif ctl_r2 then
     if axis == "Y" then params:delta("amp", d)
@@ -164,12 +164,14 @@ local function fmt_val(id)
     return string.format("%d%%", math.floor(v))
   elseif id == "gain" then
     return string.format("%.1f", v)
+  elseif id == "flow_speed" then
+    return string.format("%dx", math.floor(v))
   end
   return tostring(v)
 end
 
 local HUD_LAYERS = {
-  l2 = { label="L2", ud={"cut","cutoff"}, lr={"ang","golden_angle_x10"} },
+  l2 = { label="L2", ud={"cut","cutoff"}, lr={"flow","flow_speed"} },
   r2 = { label="R2", ud={"amp","amp"},    lr={"rel","release"} },
   x  = { label="X",  ud={"pw","pw"},      lr={"gain","gain"} },
 }
