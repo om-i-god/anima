@@ -131,6 +131,51 @@ read through `gamepad.analog` and toggled on a rising edge above a 0.2 threshold
 and X is treated as a momentary hold while L2/R2 latch as toggles, with prev-state
 tracking to avoid clobbering.
 
+## Stage 8 — torus mode (2026-06-15)
+
+Stage 8 adds a qualitatively different sequencing model: instead of Fibonacci-indexed
+retriggers, it puts a **flowing playhead** in charge of when voices fire.
+
+**The geometry.** `Proj.world_torus(toroidal, poloidal, R, r)` maps each petal onto a
+torus (major radius R=22, minor radius r=9 screen units); the petal's toroidal/poloidal
+angles come from its golden-angle helix index, set in `birth` when `stage == 8`. The
+**poloidal angle** (position around the tube) drives pitch exactly as the dome stages
+do — normalized to 0..1, quantized to a JI scale degree via the `hz_for_petal` →
+`hz_for_petal_torus` path. The **toroidal sector** (which third of the loop the petal sits
+in) selects the octave band across a three-octave span (`OCT_SPAN = 3`). So the
+spiral geometry still determines tuning; only the triggering rule changes.
+
+`Proj.world_torus` is a pure-math function and is covered by unit tests in
+`test/proj3d_spec.lua` alongside the existing `world` and `project` tests — no norns
+stubs required, runnable as `lua test/proj3d_spec.lua`.
+
+**The playhead.** The `playhead` (a meridian angle in degrees, 0..360) advances each
+`clock.sync(1/4)` tick by `flow_speed * 360 / 16` (there are 16 ticks per bar), where
+`flow_speed` is an integer 1–16 rev/bar (default 4). On each tick, every living petal
+whose toroidal angle falls within the swept arc since the last tick is triggered with
+a direct `engine.hz(hz_for_petal(p))` call (and `p.env` reset for the dot flash) — so
+faster flow sweeps more petals per tick and slower flow spaces them further apart. A
+full-revolution guard (`step >= 360`) fires every petal when one tick would sweep the
+whole loop, so the max `flow_speed` is dense rather than silent.
+
+**Controls.** K1 held + E3 adjusts `flow_speed` while in stage 8 (plain E3 still sets
+growth rate). On the gamepad, the L2 layer's left/right d-pad directions set flow
+speed. K3-hold (or gamepad Y) sets the `frozen` flag, which gates both the growth
+births and the `playhead` advance — so the bloom and the playhead freeze together.
+
+**Render.** The `redraw` path draws a faint torus wireframe (twelve poloidal
+cross-section rings spaced around the loop) and a bright sweeping playhead ring at the
+current `playhead` toroidal angle, via `Proj.world_torus`. Petals are depth-sorted and
+rendered as scaled dots exactly as in the dome stages (the center seed dot is omitted —
+a torus has no center). Camera auto-orbits at the same `orbit_speed` param.
+
+**Design note.** The torus is the natural next step after the dome: a dome is an
+open hemisphere, a torus closes it into a loop, and a loop invites a playhead. The
+Fibonacci-period retriggers of stages 5–7 are emergent and somewhat chaotic; stage 8
+trades that for a deterministic sweep that still derives all of its musical content
+(pitch, octave, voice density) from the phyllotactic geometry. It is the same score,
+read left-to-right instead of heard all at once.
+
 ## History
 
 The git log shows the shape of the work:
@@ -141,10 +186,13 @@ The git log shows the shape of the work:
   placement, camera rotation and perspective projection, gamepad support with the
   d-pad modifier HUD, the auto-rotating dome render itself, README/spec updates, and
   a final tune toward a curvier dome and a faster default spin (28 deg/s).
+- **2026-06-15** — torus mode: stage 8, `Proj.world_torus`, flow-speed playhead,
+  K1+E3 and gamepad L2 controls, torus wireframe render, unit tests, docs.
 
 So the second day was almost entirely about the 3D direction and the controller —
 turning a flat generative sketch into a self-rotating dome you can also play from a
-gamepad.
+gamepad. The third day wrapped the dome into a torus and made the spiral itself the
+step sequencer.
 
 ## Design guardrails
 

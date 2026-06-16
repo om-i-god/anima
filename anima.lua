@@ -2,13 +2,17 @@
 -- sacred geometry of life
 --
 -- a single seed unfolds
--- through seven stages,
+-- through eight stages,
 -- placing voices on the
--- golden-angle spiral.
+-- golden-angle spiral —
+-- the eighth wraps it onto
+-- a torus, swept by a
+-- flowing playhead.
 --
 -- E1 stage of life
 -- E2 golden angle (×0.1°)
 -- E3 growth rate
+-- K1+E3 torus flow speed
 -- K2 birth a petal
 -- K3 harvest (arpeggio)
 -- K3 hold to freeze growth
