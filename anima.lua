@@ -494,12 +494,50 @@ function redraw()
     end
   end
 
+  -- stage 8: faint torus wireframe + bright playhead meridian
+  if stage == 8 then
+    -- poloidal rings spaced around the big loop
+    for ti = 0, 11 do
+      local tor = ti * 30
+      local pvx, pvy
+      for pi = 0, 12 do
+        local pol = pi * 30
+        local wx, wy, wz = Proj.world_torus(tor, pol, TORUS_R, TORUS_r)
+        local sx, sy = Proj.project(wx, wy, wz, cam)
+        if sx and pvx then
+          screen.level(2)
+          screen.move(pvx, pvy); screen.line(sx, sy); screen.stroke()
+        end
+        pvx, pvy = sx, sy
+      end
+    end
+    -- playhead meridian: the full poloidal ring at the current toroidal angle
+    local hvx, hvy
+    for pi = 0, 16 do
+      local pol = pi * (360 / 16)
+      local wx, wy, wz = Proj.world_torus(playhead, pol, TORUS_R, TORUS_r)
+      local sx, sy = Proj.project(wx, wy, wz, cam)
+      if sx and hvx then
+        screen.level(8)
+        screen.move(hvx, hvy); screen.line(sx, sy); screen.stroke()
+      end
+      hvx, hvy = sx, sy
+    end
+  end
+
   -- collect drawable dots (center seed + petals) with their depth factor
   local dots = {}
-  local ssx, ssy, sf = Proj.project(0, Proj.profile(0, stage), 0, cam)
-  if ssx then dots[#dots + 1] = {x = ssx, y = ssy, f = sf, env = seed_env, seed = true} end
+  if stage ~= 8 then
+    local ssx, ssy, sf = Proj.project(0, Proj.profile(0, stage), 0, cam)
+    if ssx then dots[#dots + 1] = {x = ssx, y = ssy, f = sf, env = seed_env, seed = true} end
+  end
   for _, p in ipairs(petals) do
-    local wx, wy, wz = Proj.world(p.angle, p.r, stage)
+    local wx, wy, wz
+    if stage == 8 and p.toroidal then
+      wx, wy, wz = Proj.world_torus(p.toroidal, p.poloidal, TORUS_R, TORUS_r)
+    else
+      wx, wy, wz = Proj.world(p.angle, p.r, stage)
+    end
     local px, py, pf = Proj.project(wx, wy, wz, cam)
     if px then dots[#dots + 1] = {x = px, y = py, f = pf, env = p.env} end
 
