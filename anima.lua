@@ -19,12 +19,17 @@ local Proj = include("anima/lib/proj3d")
 
 local PHI = (1 + math.sqrt(5)) / 2
 local MAX_PETALS = 24
+local TORUS_R = 22        -- major radius (the loop)
+local TORUS_r = 9         -- minor radius (the tube)
+local OCT_SPAN = 3        -- octave bands per toroidal revolution
+local playhead = 0        -- stage-8 flow meridian, degrees
+local flow_speed = 4      -- revolutions per bar
 
 local stage = 5
 local stage_names = {
   "monad", "vesica piscis", "triad",
   "seed of life", "phyllotaxis",
-  "flower of life", "metatron's cube",
+  "flower of life", "metatron's cube", "torus",
 }
 
 local golden_angle = 137.5
@@ -83,6 +88,10 @@ local function birth(angle, r)
     phase = idx % math.max(1, fib),
     env = 1.0,
   }
+  if stage == 8 then
+    p.toroidal = (idx * golden_angle) % 360
+    p.poloidal = (idx * golden_angle * 2.5) % 360
+  end
   table.insert(petals, p)
   engine.hz(hz_for_petal(p))
 end
