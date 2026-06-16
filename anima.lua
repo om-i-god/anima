@@ -235,17 +235,23 @@ local function beat_loop()
       end
     end
 
-    -- phyllotactic growth
-    if (stage == 5 or stage == 6) and not frozen then
+    -- phyllotactic growth (dome stages 5/6) + torus growth (stage 8)
+    if (stage == 5 or stage == 6 or stage == 8) and not frozen then
       local interval = math.max(1, math.floor(240 / growth_rate))
       if tick - last_birth_tick >= interval then
         last_birth_tick = tick
-        local cap = (stage == 6) and 19 or MAX_PETALS
-        if #petals < cap then
-          local idx = #petals + 1
-          local angle = (idx * golden_angle) % 360
-          local r = math.sqrt(idx) * 5.5
-          birth(angle, r)
+        if stage == 8 then
+          if #petals < MAX_PETALS then
+            birth(0, 0)   -- angle/r ignored; birth() sets toroidal/poloidal for stage 8
+          end
+        else
+          local cap = (stage == 6) and 19 or MAX_PETALS
+          if #petals < cap then
+            local idx = #petals + 1
+            local angle = (idx * golden_angle) % 360
+            local r = math.sqrt(idx) * 5.5
+            birth(angle, r)
+          end
         end
       end
     end
