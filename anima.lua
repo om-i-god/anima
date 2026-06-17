@@ -222,11 +222,14 @@ local function beat_loop()
     end
 
     -- petal voices pulse at fibonacci-indexed periods
-    for _, p in ipairs(petals) do
-      local period = math.max(1, p.fib_period * 2)
-      if (tick + p.phase) % period == 0 then
-        engine.hz(hz_for_petal(p))
-        p.env = 1.0
+    -- (stage 8 is driven by the torus playhead instead, not fib pulses)
+    if stage ~= 8 then
+      for _, p in ipairs(petals) do
+        local period = math.max(1, p.fib_period * 2)
+        if (tick + p.phase) % period == 0 then
+          engine.hz(hz_for_petal(p))
+          p.env = 1.0
+        end
       end
     end
 
