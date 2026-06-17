@@ -2,13 +2,17 @@
 -- sacred geometry of life
 --
 -- a single seed unfolds
--- through seven stages,
+-- through eight stages,
 -- placing voices on the
--- golden-angle spiral.
+-- golden-angle spiral —
+-- the eighth wraps it onto
+-- a torus, swept by a
+-- flowing playhead.
 --
 -- E1 stage of life
 -- E2 golden angle (×0.1°)
 -- E3 growth rate
+-- K1+E3 torus flow speed
 -- K2 birth a petal
 -- K3 harvest (arpeggio)
 -- K3 hold to freeze growth
@@ -19,12 +23,17 @@ local Proj = include("anima/lib/proj3d")
 
 local PHI = (1 + math.sqrt(5)) / 2
 local MAX_PETALS = 24
+local TORUS_R = 22        -- major radius (the loop)
+local TORUS_r = 9         -- minor radius (the tube)
+local OCT_SPAN = 3        -- octave bands per toroidal revolution
+local playhead = 0        -- stage-8 flow meridian, degrees
+local flow_speed = 4      -- revolutions per bar
 
 local stage = 5
 local stage_names = {
   "monad", "vesica piscis", "triad",
   "seed of life", "phyllotaxis",
-  "flower of life", "metatron's cube",
+  "flower of life", "metatron's cube", "torus",
 }
 
 local golden_angle = 137.5
@@ -63,11 +72,24 @@ local _l2_prev = false
 local _r2_prev = false
 local _btn_pressed = {}
 
-local function hz_for_petal(p)
+local function hz_for_petal_dome(p)
   local norm = (p.angle % 360) / 360
   local degree = (math.floor(norm * #scale) % #scale) + 1
   local oct = math.max(0, math.floor(p.r / 14))
   return root_hz * scale[degree] * (2 ^ (oct + octave_shift))
+end
+
+local function hz_for_petal_torus(p)
+  local degree = (math.floor((p.poloidal % 360) / 360 * #scale) % #scale) + 1
+  local oct = math.floor((p.toroidal % 360) / 360 * OCT_SPAN)
+  return root_hz * scale[degree] * (2 ^ (oct + octave_shift))
+end
+
+local function hz_for_petal(p)
+  if stage == 8 and p.toroidal then
+    return hz_for_petal_torus(p)
+  end
+  return hz_for_petal_dome(p)
 end
 
 local function birth(angle, r)
@@ -83,6 +105,10 @@ local function birth(angle, r)
     phase = idx % math.max(1, fib),
     env = 1.0,
   }
+  if stage == 8 then
+    p.toroidal = (idx * golden_angle) % 360
+    p.poloidal = (idx * golden_angle * 2.5) % 360
+  end
   table.insert(petals, p)
   engine.hz(hz_for_petal(p))
 end
@@ -110,7 +136,7 @@ local function hid_dpad(axis, sign)
 
   if ctl_l2 then
     if axis == "Y" then params:delta("cutoff", d)
-    else params:delta("golden_angle_x10", d * 5) end
+    else params:delta("flow_speed", d) end
 
   elseif ctl_r2 then
     if axis == "Y" then params:delta("amp", d)
@@ -142,12 +168,14 @@ local function fmt_val(id)
     return string.format("%d%%", math.floor(v))
   elseif id == "gain" then
     return string.format("%.1f", v)
+  elseif id == "flow_speed" then
+    return string.format("%dx", math.floor(v))
   end
   return tostring(v)
 end
 
 local HUD_LAYERS = {
-  l2 = { label="L2", ud={"cut","cutoff"}, lr={"ang","golden_angle_x10"} },
+  l2 = { label="L2", ud={"cut","cutoff"}, lr={"flow","flow_speed"} },
   r2 = { label="R2", ud={"amp","amp"},    lr={"rel","release"} },
   x  = { label="X",  ud={"pw","pw"},      lr={"gain","gain"} },
 }
@@ -194,11 +222,14 @@ local function beat_loop()
     end
 
     -- petal voices pulse at fibonacci-indexed periods
-    for _, p in ipairs(petals) do
-      local period = math.max(1, p.fib_period * 2)
-      if (tick + p.phase) % period == 0 then
-        engine.hz(hz_for_petal(p))
-        p.env = 1.0
+    -- (stage 8 is driven by the torus playhead instead, not fib pulses)
+    if stage ~= 8 then
+      for _, p in ipairs(petals) do
+        local period = math.max(1, p.fib_period * 2)
+        if (tick + p.phase) % period == 0 then
+          engine.hz(hz_for_petal(p))
+          p.env = 1.0
+        end
       end
     end
 
@@ -213,17 +244,50 @@ local function beat_loop()
       end
     end
 
-    -- phyllotactic growth
-    if (stage == 5 or stage == 6) and not frozen then
+    -- phyllotactic growth (dome stages 5/6) + torus growth (stage 8)
+    if (stage == 5 or stage == 6 or stage == 8) and not frozen then
       local interval = math.max(1, math.floor(240 / growth_rate))
       if tick - last_birth_tick >= interval then
         last_birth_tick = tick
-        local cap = (stage == 6) and 19 or MAX_PETALS
-        if #petals < cap then
-          local idx = #petals + 1
-          local angle = (idx * golden_angle) % 360
-          local r = math.sqrt(idx) * 5.5
-          birth(angle, r)
+        if stage == 8 then
+          if #petals < MAX_PETALS then
+            birth(0, 0)   -- angle/r ignored; birth() sets toroidal/poloidal for stage 8
+          end
+        else
+          local cap = (stage == 6) and 19 or MAX_PETALS
+          if #petals < cap then
+            local idx = #petals + 1
+            local angle = (idx * golden_angle) % 360
+            local r = math.sqrt(idx) * 5.5
+            birth(angle, r)
+          end
+        end
+      end
+    end
+
+    -- stage 8: torus flow sequencer — playhead meridian sweeps, petals fire on crossing
+    if stage == 8 then
+      if not frozen then
+        local step = flow_speed * 360 / 16   -- 16 ticks per bar
+        local prev = playhead
+        playhead = (playhead + step) % 360
+        local full = step >= 360             -- a full revolution this tick: sweep everything
+        for _, p in ipairs(petals) do
+          if p.toroidal then
+            local crossed
+            if full then
+              crossed = true
+            elseif prev <= playhead then
+              crossed = (p.toroidal > prev and p.toroidal <= playhead)
+            else
+              -- wrapped past 360
+              crossed = (p.toroidal > prev or p.toroidal <= playhead)
+            end
+            if crossed then
+              engine.hz(hz_for_petal(p))
+              p.env = 1.0
+            end
+          end
         end
       end
     end
@@ -234,7 +298,7 @@ function init()
   params:add_separator("anima")
 
   params:add{type = "number", id = "stage", name = "stage",
-    min = 1, max = 7, default = 5,
+    min = 1, max = 8, default = 5,
     action = function(v) stage = v; stage_init(v) end}
 
   params:add{type = "number", id = "growth_rate",
@@ -254,6 +318,11 @@ function init()
   params:add{type = "number", id = "octave_shift", name = "octave",
     min = -3, max = 3, default = 0,
     action = function(v) octave_shift = v end}
+
+  params:add{type = "number", id = "flow_speed",
+    name = "flow (rev/bar)",
+    min = 1, max = 16, default = 4,
+    action = function(v) flow_speed = v end}
 
   params:add_separator("camera")
   params:add{type = "number", id = "orbit_speed", name = "orbit (deg/s)",
@@ -322,7 +391,9 @@ function enc(n, d)
   elseif n == 2 then
     if k1_held then params:delta("octave_shift", d)
     else params:delta("golden_angle_x10", d) end
-  elseif n == 3 then params:delta("growth_rate", d)
+  elseif n == 3 then
+    if k1_held then params:delta("flow_speed", d)
+    else params:delta("growth_rate", d) end
   end
 end
 
@@ -432,12 +503,50 @@ function redraw()
     end
   end
 
+  -- stage 8: faint torus wireframe + bright playhead meridian
+  if stage == 8 then
+    -- poloidal rings spaced around the big loop
+    for ti = 0, 11 do
+      local tor = ti * 30
+      local pvx, pvy
+      for pi = 0, 12 do
+        local pol = pi * 30
+        local wx, wy, wz = Proj.world_torus(tor, pol, TORUS_R, TORUS_r)
+        local sx, sy = Proj.project(wx, wy, wz, cam)
+        if sx and pvx then
+          screen.level(2)
+          screen.move(pvx, pvy); screen.line(sx, sy); screen.stroke()
+        end
+        pvx, pvy = sx, sy
+      end
+    end
+    -- playhead meridian: the full poloidal ring at the current toroidal angle
+    local hvx, hvy
+    for pi = 0, 16 do
+      local pol = pi * (360 / 16)
+      local wx, wy, wz = Proj.world_torus(playhead, pol, TORUS_R, TORUS_r)
+      local sx, sy = Proj.project(wx, wy, wz, cam)
+      if sx and hvx then
+        screen.level(8)
+        screen.move(hvx, hvy); screen.line(sx, sy); screen.stroke()
+      end
+      hvx, hvy = sx, sy
+    end
+  end
+
   -- collect drawable dots (center seed + petals) with their depth factor
   local dots = {}
-  local ssx, ssy, sf = Proj.project(0, Proj.profile(0, stage), 0, cam)
-  if ssx then dots[#dots + 1] = {x = ssx, y = ssy, f = sf, env = seed_env, seed = true} end
+  if stage ~= 8 then
+    local ssx, ssy, sf = Proj.project(0, Proj.profile(0, stage), 0, cam)
+    if ssx then dots[#dots + 1] = {x = ssx, y = ssy, f = sf, env = seed_env, seed = true} end
+  end
   for _, p in ipairs(petals) do
-    local wx, wy, wz = Proj.world(p.angle, p.r, stage)
+    local wx, wy, wz
+    if stage == 8 and p.toroidal then
+      wx, wy, wz = Proj.world_torus(p.toroidal, p.poloidal, TORUS_R, TORUS_r)
+    else
+      wx, wy, wz = Proj.world(p.angle, p.r, stage)
+    end
     local px, py, pf = Proj.project(wx, wy, wz, cam)
     if px then dots[#dots + 1] = {x = px, y = py, f = pf, env = p.env} end
 
