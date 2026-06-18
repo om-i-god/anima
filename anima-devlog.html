@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>anima — devlog</title>
+  <style>
+    :root {
+      --bg:     #0a0a0a;
+      --panel:  #111008;
+      --border: #2a2318;
+      --dim:    #4a3f2f;
+      --mid:    #7a6a4a;
+      --gold:   #c8a84b;
+      --glow:   #e8c86a;
+      --text:   #e8e0cc;
+      --faint:  #998878;
+      --green:  #6a9a60;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 14px;
+      line-height: 1.7;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── HERO ── */
+
+    .hero {
+      text-align: center;
+      padding: 80px 0 60px;
+      position: relative;
+    }
+
+    #spiral-svg {
+      display: block;
+      margin: 0 auto 36px;
+      width: 220px;
+      height: 220px;
+    }
+
+    .petal-dot {
+      opacity: 0;
+      animation: petal-in 0.6s ease-out forwards, breathe 4s ease-in-out infinite;
+    }
+
+    @keyframes petal-in {
+      from { opacity: 0; r: 1; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 0.55; }
+      50%       { opacity: 1; }
+    }
+
+    .seed-dot {
+      animation: seed-pulse 3s ease-in-out infinite;
+    }
+
+    @keyframes seed-pulse {
+      0%, 100% { opacity: 0.4; r: 2; }
+      50%       { opacity: 1;   r: 3; }
+    }
+
+    h1.title {
+      font-size: 42px;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      font-weight: normal;
+      line-height: 1;
+    }
+
+    .subtitle {
+      color: var(--faint);
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      margin-top: 10px;
+      text-transform: lowercase;
+    }
+
+    .meta {
+      color: var(--dim);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      margin-top: 8px;
+    }
+
+    /* ── SECTION HEADERS ── */
+
+    .section {
+      margin-top: 64px;
+    }
+
+    .section-label {
+      font-size: 10px;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: var(--gold);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 28px;
+    }
+
+    /* ── CONCEPT ── */
+
+    .concept p {
+      color: var(--text);
+      margin-bottom: 18px;
+      max-width: 640px;
+    }
+
+    .concept p:last-child { margin-bottom: 0; }
+
+    em {
+      color: var(--gold);
+      font-style: normal;
+    }
+
+    /* ── STAGES ── */
+
+    .stages-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .stages-grid { grid-template-columns: 1fr; }
+    }
+
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 18px 20px;
+      position: relative;
+    }
+
+    .stage-card.dynamic {
+      border-color: var(--dim);
+    }
+
+    .stage-card.dynamic::before {
+      content: 'live';
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: var(--green);
+      text-transform: uppercase;
+    }
+
+    .stage-num {
+      font-size: 9px;
+      color: var(--dim);
+      letter-spacing: 0.3em;
+      margin-bottom: 4px;
+    }
+
+    .stage-name {
+      color: var(--gold);
+      font-size: 15px;
+      margin-bottom: 10px;
+      letter-spacing: 0.05em;
+    }
+
+    .stage-glyph {
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    .stage-glyph svg {
+      display: block;
+    }
+
+    .stage-desc {
+      color: var(--faint);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .stage-desc .sonic {
+      color: var(--text);
+      display: block;
+      margin-top: 6px;
+      font-size: 12px;
+    }
+
+    /* ── TABLES ── */
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      color: var(--mid);
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      padding: 0 12px 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 9px 12px 9px 0;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    td:first-child {
+      color: var(--gold);
+      white-space: nowrap;
+      width: 130px;
+    }
+
+    td.note {
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    /* ── DEVLOG ── */
+
+    .log-entry {
+      margin-bottom: 40px;
+    }
+
+    .log-date {
+      color: var(--gold);
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      border-left: 2px solid var(--gold);
+      padding-left: 12px;
+      margin-bottom: 14px;
+    }
+
+    .log-body {
+      padding-left: 14px;
+      border-left: 1px solid var(--border);
+    }
+
+    .log-body p {
+      color: var(--faint);
+      margin-bottom: 12px;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .log-body p span.hl {
+      color: var(--text);
+    }
+
+    .log-body p:last-child { margin-bottom: 0; }
+
+    .log-body code {
+      color: var(--green);
+      font-size: 12px;
+    }
+
+    /* ── WISHLIST ── */
+
+    .wish-group {
+      margin-bottom: 28px;
+    }
+
+    .wish-group-label {
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--mid);
+      margin-bottom: 12px;
+    }
+
+    .wish-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .wish-check {
+      color: var(--border);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .wish-check.done {
+      color: var(--green);
+    }
+
+    .wish-text {
+      color: var(--faint);
+      font-size: 13px;
+    }
+
+    .wish-text strong {
+      color: var(--text);
+      font-weight: normal;
+    }
+
+    .wish-text .detail {
+      display: block;
+      font-size: 11px;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+
+    /* ── FOOTER ── */
+
+    .footer {
+      margin-top: 80px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--dim);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    /* ── NAV ── */
+
+    .nav {
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,10,0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      display: flex;
+      gap: 20px;
+      z-index: 10;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    .nav a {
+      color: var(--dim);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .nav a:hover { color: var(--gold); }
+  </style>
+</head>
+<body>
+
+  <!-- HERO -->
+  <section class="hero">
+    <svg id="spiral-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+      <circle class="seed-dot" cx="110" cy="110" r="2.5" fill="#c8a84b"/>
+    </svg>
+
+    <h1 class="title">anima</h1>
+    <p class="subtitle">sacred geometry of life</p>
+    <p class="meta">norns · polyperc · fibonacci · 2026</p>
+  </section>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <a href="#concept">concept</a>
+    <a href="#stages">stages</a>
+    <a href="#controls">controls</a>
+    <a href="#params">params</a>
+    <a href="#devlog">devlog</a>
+    <a href="#wishlist">wishlist</a>
+  </nav>
+
+  <!-- CONCEPT -->
+  <section class="section" id="concept">
+    <p class="section-label">concept</p>
+    <div class="concept">
+      <p>
+        <em>anima</em> is a generative sequencer for norns in which the screen is the sequencer.
+        A single seed unfolds through eight sacred-geometry stages — each stage rewrites the
+        rules of growth, voice placement, and pulse. The geometry you see is the music you hear.
+      </p>
+      <p>
+        The mechanism at its heart is <em>phyllotaxis</em>: the golden angle (137.5°) that governs
+        sunflower seeds, pine cones, and nautilus shells. Each new petal is born at
+        <em>n × 137.5°</em> and at radius <em>√n × 5.5</em>, placing it precisely in the gap
+        left by all prior petals. No note placement is programmed — the spiral is the score.
+        Once born, each petal pulses at a Fibonacci-indexed period (1, 1, 2, 3, 5, 8, 13, 21 ticks),
+        so the polyrhythm emerges from the structure itself.
+      </p>
+      <p>
+        Pitch derives from position: a petal's angular position maps to a scale degree in
+        <em>Fibonacci-derived just intonation</em> (1:1, 9:8, 5:4, 4:3, 3:2, 5:3, 15:8),
+        and its radial distance maps to octave. The root sits at 110 Hz (A2) by default.
+        Detuning the golden angle away from 137.5° deforms the sunflower into a weed —
+        spirals collapse, harmonics drift, chaos emerges.
+      </p>
+    </div>
+  </section>
+
+  <!-- STAGES -->
+  <section class="section" id="stages">
+    <p class="section-label">eight stages of life</p>
+    <div class="stages-grid">
+
+      <div class="stage-card">
+        <p class="stage-num">stage 01</p>
+        <p class="stage-name">monad</p>
+        <span class="stage-glyph">
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="3" fill="#c8a84b" opacity="0.9"/>
+          </svg>
+        </span>
+        <p class="stage-desc">
+          The point before all things. No petals.
+          <span class="sonic">Only the seed at center pulses — a dim beacon resetting every 16 ticks. Silence and the memory of sound.</span>
+        </p>
+      </div>
+
+      <div class="stage-card">
+        <p class="stage-num">stage 02</p>
+        <p class="stage-name">vesica piscis</p>
+        <span class="stage-glyph">
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="13" cy="20" r="8" fill="none" stroke="#4a3f2f" stroke-width="1"/>
+            <circle cx="27" cy="20" r="8" fill="none" stroke="#4a3f2f" stroke-width="1"/>
+            <circle cx="13" cy="20" r="2" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="27" cy="20" r="2" fill="#c8a84b" opacity="0.8"/>
+          </svg>
+        </span>
+        <p class="stage-desc">
+          The first relationship. Two petals at 0° and 180°, radius 20 — a perfect interval.
+          <span class="sonic">Two voices pulse at Fibonacci periods. The interval between them is determined by their angular positions in just intonation.</span>
+        </p>
+      </div>
+
+      <div class="stage-card">
+        <p class="stage-num">stage 03</p>
+        <p class="stage-name">triad</p>
+        <span class="stage-glyph">
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="20,6 34,30 6,30" fill="none" stroke="#4a3f2f" stroke-width="1"/>
+            <circle cx="20" cy="6"  r="2" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="34" cy="30" r="2" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="6"  cy="30" r="2" fill="#c8a84b" opacity="0.8"/>
+          </svg>
+        </span>
+        <p class="stage-desc">
+          Three petals at 90°, 210°, 330°. Equilateral triangle, radius 22.
+          <span class="sonic">Three voices in triadic tension. Fibonacci pulse periods 1, 1, 2 — the simplest polyrhythm.</span>
+        </p>
+      </div>
+
+      <div class="stage-card">
+        <p class="stage-num">stage 04</p>
+        <p class="stage-name">seed of life</p>
+        <span class="stage-glyph">
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="20,7 33,13.5 33,26.5 20,33 7,26.5 7,13.5" fill="none" stroke="#4a3f2f" stroke-width="1"/>
+            <circle cx="20" cy="7"    r="1.8" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="33" cy="13.5" r="1.8" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="33" cy="26.5" r="1.8" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="20" cy="33"   r="1.8" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="7"  cy="26.5" r="1.8" fill="#c8a84b" opacity="0.8"/>
+            <circle cx="7"  cy="13.5" r="1.8" fill="#c8a84b" opacity="0.8"/>
+          </svg>
+        </span>
+        <p class="stage-desc">
+          Six petals at 60° intervals, radius 22. The hexagonal ring — genesis of the flower.
+          <span class="sonic">Six voices at Fibonacci periods 1,1,2,3,5,8. The harmonic overtone series begins to emerge through pulse timing.</span>
+        </p>
+      </div>
+
+      <div class="stage-card dynamic">
+        <p class="stage-num">stage 05</p>
+        <p class="stage-name">phyllotaxis</p>
+        <span class="stage-glyph">
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" id="phyl-glyph">
+          </svg>
+        </span>
+        <p class="stage-desc">
+          Live growth. New petals born at <em>n × golden_angle</em>, radius <em>√n × 5.5</em>.
+          Up to 24 petals. E3 controls birth rate (1–60/min).
+          <span class="sonic">The living heart of anima. Each new voice inherits a Fibonacci pulse period in order. The polyrhythm deepens with every birth.</span>
+        </p>
+      </div>
+
+      <div class="stage-card dynamic">
+        <p class="stage-num">stage 06</p>
+        <p class="stage-name">flower of life</p>
+        <span class="stage-glyph">
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" id="flower-glyph">
+          </svg>
+        </span>
+        <p class="stage-desc">
+          Same phyllotactic growth as stage 5, but capped at <em>19 petals</em> — the
+          geometric count of circles in the classical Flower of Life pattern.
+          <span class="sonic">A completed, stable organism. Once all 19 petals are born, the voice set is fixed and pulses in its Fibonacci polyrhythm indefinitely.</span>
+        </p>
+      </div>
+
+      <div class="stage-card dynamic" style="grid-column: 1 / -1;">
+        <p class="stage-num">stage 07</p>
+        <p class="stage-name">metatron's cube</p>
+        <span class="stage-glyph">
+          <svg width="60" height="40" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" id="meta-glyph">
+          </svg>
+        </span>
+        <p class="stage-desc">
+          Growth stops. Every existing petal is connected to every other by a line on screen —
+          the geometry of Metatron's Cube. Every 6 ticks, a random pair of petals fires together
+          as a harmonic interval.
+          <span class="sonic">The cube is the completion — all relationships between existing voices made audible simultaneously. Dense, shimmering, intervallic.</span>
+        </p>
+      </div>
+
+      <div class="stage-card dynamic" style="grid-column: 1 / -1;">
+        <p class="stage-num">stage 08</p>
+        <p class="stage-name">torus</p>
+        <span class="stage-glyph">
+          <svg width="60" height="40" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" id="torus-glyph">
+            <ellipse cx="30" cy="20" rx="26" ry="12" fill="none" stroke="#4a3f2f" stroke-width="1"/>
+            <ellipse cx="30" cy="20" rx="11" ry="4.5" fill="none" stroke="#4a3f2f" stroke-width="1"/>
+            <circle cx="30" cy="8"  r="1.6" fill="#c8a84b" opacity="0.85"/>
+            <circle cx="52" cy="19" r="1.6" fill="#c8a84b" opacity="0.7"/>
+            <circle cx="30" cy="32" r="1.6" fill="#c8a84b" opacity="0.85"/>
+            <circle cx="8"  cy="19" r="1.6" fill="#c8a84b" opacity="0.7"/>
+            <circle cx="44" cy="14" r="1.5" fill="#e8c86a" opacity="0.95"/>
+          </svg>
+        </span>
+        <p class="stage-desc">
+          The spiral leaves the plane and wraps onto a torus. Petals grow along a golden-angle
+          <em>helix</em> around the tube; a bright <em>playhead</em> meridian sweeps the loop,
+          sounding each voice as it crosses. Poloidal angle → pitch, toroidal sector → octave.
+          E3 still grows it; <em>K1+E3</em> sets flow speed (1–16 revolutions per bar).
+          <span class="sonic">Not a Fibonacci drum machine but a revolving step sequencer — the geometry spins the sequence past you. Faster flow sweeps more petals per turn; freeze stops the wheel mid-rotation.</span>
+        </p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CONTROLS -->
+  <section class="section" id="controls">
+    <p class="section-label">controls</p>
+    <table>
+      <thead>
+        <tr>
+          <th>input</th>
+          <th>action</th>
+          <th>note</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>E1</td>
+          <td>stage of life (1–8)</td>
+          <td class="note">clears petals, re-initialises geometry on change</td>
+        </tr>
+        <tr>
+          <td>E2</td>
+          <td>golden angle (×0.1°, 90.0°–180.0°)</td>
+          <td class="note">default 137.5° — the true sunflower angle. detuning creates weed spirals</td>
+        </tr>
+        <tr>
+          <td>E3</td>
+          <td>growth rate (1–60 births/min)</td>
+          <td class="note">active in stages 5, 6, and 8</td>
+        </tr>
+        <tr>
+          <td>K1 held + E2</td>
+          <td>octave shift (−3 to +3)</td>
+          <td class="note">displayed in top-right corner when non-zero</td>
+        </tr>
+        <tr>
+          <td>K1 held + E3</td>
+          <td>torus flow speed (1–16 rev/bar)</td>
+          <td class="note">stage 8 — how fast the playhead sweeps; also on gamepad L2 layer</td>
+        </tr>
+        <tr>
+          <td>K2</td>
+          <td>birth a petal (random position)</td>
+          <td class="note">random angle and radius, audible immediately</td>
+        </tr>
+        <tr>
+          <td>K3 tap</td>
+          <td>harvest — arpeggiate all petals</td>
+          <td class="note">fires petals in birth order, 60ms apart</td>
+        </tr>
+        <tr>
+          <td>K3 hold</td>
+          <td>freeze / unfreeze growth</td>
+          <td class="note">hold &gt;400ms to toggle; asterisk appears in footer when frozen</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- PARAMS -->
+  <section class="section" id="params">
+    <p class="section-label">parameters (pset)</p>
+    <table>
+      <thead>
+        <tr>
+          <th>param</th>
+          <th>range</th>
+          <th>default</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>stage</td>
+          <td>1–8</td>
+          <td class="note">5 (phyllotaxis)</td>
+        </tr>
+        <tr>
+          <td>growth rate</td>
+          <td>1–60 births/min</td>
+          <td class="note">6</td>
+        </tr>
+        <tr>
+          <td>flow speed</td>
+          <td>1–16 rev/bar</td>
+          <td class="note">4 — stage 8 playhead, tempo-synced</td>
+        </tr>
+        <tr>
+          <td>golden angle</td>
+          <td>90.0°–180.0° (×0.1° steps)</td>
+          <td class="note">137.5°</td>
+        </tr>
+        <tr>
+          <td>root hz</td>
+          <td>55–440 Hz</td>
+          <td class="note">110 Hz (A2)</td>
+        </tr>
+        <tr>
+          <td>octave shift</td>
+          <td>−3 to +3</td>
+          <td class="note">0</td>
+        </tr>
+        <tr>
+          <td>amp</td>
+          <td>0–1 (lin)</td>
+          <td class="note">0.4</td>
+        </tr>
+        <tr>
+          <td>release</td>
+          <td>0.1–8 s (lin)</td>
+          <td class="note">2.5 s</td>
+        </tr>
+        <tr>
+          <td>cutoff</td>
+          <td>50–12000 Hz (exp)</td>
+          <td class="note">1400 Hz</td>
+        </tr>
+        <tr>
+          <td>pw</td>
+          <td>0–100%</td>
+          <td class="note">50%</td>
+        </tr>
+        <tr>
+          <td>gain</td>
+          <td>0–4 (lin)</td>
+          <td class="note">1</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- DEVLOG -->
+  <section class="section" id="devlog">
+    <p class="section-label">devlog</p>
+
+    <div class="log-entry">
+      <p class="log-date">2026-05-09 — first deep read</p>
+      <div class="log-body">
+        <p>
+          <span class="hl">277 lines. PolyPerc engine. All seven stages implemented.</span>
+          Ran it on norns and read the full source. The architecture is clean — one clock
+          coroutine driving all pulse, growth, and Metatron firing. A 30fps metro handles screen.
+        </p>
+        <p>
+          Stages 1–4 are static: <code>stage_init()</code> places fixed petals at predetermined
+          positions and that's it. Stage 5 is the living heart — phyllotactic growth kicks off
+          immediately and never stops (unless frozen). Stage 6 is identical but caps at 19 petals.
+          Stage 7 stops all growth and instead fires random pairwise intervals every 6 ticks while
+          drawing the full connection web on screen.
+        </p>
+        <p>
+          The pitch system is elegant. <code>hz_for_petal(p)</code> takes angle → scale degree
+          (7-note just intonation) and radius → octave offset. The max radius in stage 5 is
+          <code>√24 × 5.5 ≈ 26.9</code>, which gives at most 1 octave of spread above the root.
+          Combined with octave_shift the range is A2 up to roughly 6600 Hz. PolyPerc is doing
+          monophonic note stealing by default — each <code>engine.hz()</code> call retriggers
+          the one voice. The "polyphony" is an illusion of rapid sequential triggering. Worth
+          revisiting with a proper polyphonic engine later.
+        </p>
+        <p>
+          One design decision to note: jumping directly to stage 7 clears all petals and stage 7
+          doesn't grow new ones. The intended path is sequential — you grow the flower first,
+          then lock it into the cube. This is design, not bug. The screen makes the intent clear:
+          arriving at stage 7 with no petals is visually and sonically empty, which teaches the
+          path. Interesting pedagogical choice.
+        </p>
+        <p>
+          K3 hold detection is clever. On press: set timestamp + spawn coroutine that waits 400ms
+          then checks if timestamp is still set. On release: clear timestamp. If release happens
+          before 400ms → harvest; if after → frozen toggles. No jank observed in practice.
+        </p>
+        <p>
+          Expansion thoughts from this session: the biggest gap is the engine. PolyPerc is a square
+          wave oscillator — functional but not particularly sacred-geometry-feeling. A FM bell or
+          additive harmonic partial set would serve the material better. The tuning system is also
+          hardcoded — φ-pure intonation (ratios derived from the golden ratio itself) feels like
+          a natural alternative. Grid and Arc remain unimplemented.
+        </p>
+      </div>
+    </div>
+
+    <div class="log-entry">
+      <p class="log-date">2026-06-17 — the eighth stage breaks the plane</p>
+      <div class="log-body">
+        <p>
+          <span class="hl">Stage 8: torus. The first stage that isn't a flat figure on the ground.</span>
+          Seven stages laid voices on a spiral in a plane and let Fibonacci periods decide when
+          they sang. The torus does something different — it wraps the golden-angle spiral onto
+          the surface of a donut and puts a single sweeping <em>playhead</em> in charge of time.
+        </p>
+        <p>
+          The placement is phyllotaxis again, but in two angles instead of one. Each petal's
+          toroidal position advances by the golden angle; its poloidal position advances by a
+          coupled multiple — so voices spiral around the tube in a helix that never repeats. The
+          pitch logic is the same trustworthy machinery: <code>poloidal → scale degree</code>,
+          <code>toroidal sector → octave band</code>. Geometry still determines tuning. Only the
+          rule for <em>when</em> changes.
+        </p>
+        <p>
+          And that rule is the whole point. A meridian sweeps around the loop at
+          <code>flow_speed</code> revolutions per bar, tempo-synced to the same 1/4 clock —
+          16 sixteenth-ticks to the bar, the playhead advancing <code>flow_speed × 360 / 16</code>
+          degrees each tick. A petal fires the instant the playhead crosses it. The torus literally
+          spins the sequence past you. Faster flow sweeps more petals per turn; freeze stops the
+          wheel mid-rotation. This is a revolving step sequencer wearing a sacred-geometry costume.
+        </p>
+        <p>
+          The render was almost free — <code>proj3d</code> already projects arbitrary 3D points,
+          so a new <code>world_torus()</code> placement function (pure math, unit-tested) and a
+          stage-8 branch in <code>redraw</code> were all it took: a faint wireframe of poloidal
+          rings, a bright playhead ring sweeping over them, the dots depth-sorted as ever. The
+          center seed dot is dropped — a torus has no center.
+        </p>
+        <p>
+          Built subagent-driven, one reviewed task at a time, and the review gates earned their
+          keep. They caught that the <code>stage</code> param was still capped at 7 (stage 8 was
+          literally unreachable), that <code>flow_speed = 16</code> made the playhead lap itself in
+          one tick and fire nothing, and — the subtle one — that the old Fibonacci pulse loop had
+          no stage guard, so torus petals were being triggered by <em>two</em> clocks at once. All
+          three fixed before merge. The torus is exactly what it claims to be now: one wheel, one
+          sweep, the geometry keeping time.
+        </p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- WISHLIST -->
+  <section class="section" id="wishlist">
+    <p class="section-label">expansion wishlist</p>
+
+    <div class="wish-group">
+      <p class="wish-group-label">sound design</p>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>tuning system selector</strong>
+          <span class="detail">add param: just intonation (default) · φ-pure (ratios from golden ratio: 1, φ, φ², φ³…) · pythagorean (3:2 stack) · free-microtonal (angle maps continuously to pitch)</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>custom SuperCollider engine</strong>
+          <span class="detail">PolyPerc is monophonic note-stealing. a proper polyphonic FM bell engine (or additive harmonic partials) would suit the material — each petal voice truly independent</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>MIDI output</strong>
+          <span class="detail">each petal birth and pulse fires a MIDI note-on; harvest fires the arpeggio out to external synths</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>audio input → birth trigger</strong>
+          <span class="detail">amplitude envelope follower on norns input: loud transients trigger petal births; the external world grows the flower</span>
+        </span>
+      </div>
+
+    </div>
+
+    <div class="wish-group">
+      <p class="wish-group-label">interaction</p>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>K1 modifier expansion</strong>
+          <span class="detail">K1 held + E3 = root hz · K1 held + K2 = clear all petals · K1 held + K3 = save snapshot of current petal positions</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>Grid support (16×8)</strong>
+          <span class="detail">grid nodes map to birth positions — pressing a key births a petal at that angle and radius; held keys freeze birth at that position</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>Arc elemental rings</strong>
+          <span class="detail">ring 1 (cube/earth) = voice density cap · ring 2 (icosa/water) = filter LFO rate · ring 3 (tetra/fire) = drive · ring 4 (dodeca/aether) = reverb send</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>harvest order options</strong>
+          <span class="detail">K3 tap currently arpegiates in birth order; alternatives: golden angle order (angular sweep), radial inward, radial outward</span>
+        </span>
+      </div>
+
+    </div>
+
+    <div class="wish-group">
+      <p class="wish-group-label">visuals</p>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>stage background geometry</strong>
+          <span class="detail">draw the actual sacred geometry behind petals: Vesica Piscis arcs in stage 2, triangle in stage 3, hexagonal rings in stage 4 — dim, structural</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>animated stages 1–4</strong>
+          <span class="detail">static petals could slowly orbit, breathe in size, or have their Fibonacci pulses create a visible ripple — currently they are completely inert except for brightness envelope</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>petal petal-size-as-pitch</strong>
+          <span class="detail">scale the rendered petal radius by its Hz value — higher pitches smaller and brighter, lower pitches larger and dimmer; currently all petals are the same 1.2–2.5px range</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>smooth stage transitions</strong>
+          <span class="detail">currently stage changes are instant (petals = {}). a brief dissolve or fade of old geometry before new petals appear would make the journey feel intentional</span>
+        </span>
+      </div>
+
+    </div>
+
+    <div class="wish-group">
+      <p class="wish-group-label">architecture</p>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>stage 7 inherits petal set from stage 6</strong>
+          <span class="detail">currently jumping to stage 7 clears petals — the design intends sequential progression, but a param or modifier for "keep petals on stage change" would add flexibility</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>MAX_PETALS as param</strong>
+          <span class="detail">hardcoded at 24; making it a PSET param (8–48) lets the user trade density for performance headroom</span>
+        </span>
+      </div>
+
+      <div class="wish-item">
+        <span class="wish-check">[_]</span>
+        <span class="wish-text">
+          <strong>external clock sync</strong>
+          <span class="detail">clock.sync(1/4) currently ties to norns internal tempo; wiring to MIDI clock or Ableton Link would let anima grow in tempo with a larger performance setup</span>
+        </span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <p>anima · norns · 2026 · personal devlog</p>
+  </footer>
+
+  <script>
+    // ── HERO SPIRAL ──────────────────────────────────────────────────────────
+    (function() {
+      const svg = document.getElementById('spiral-svg');
+      const cx = 110, cy = 110;
+      const N = 24;
+      const PHI_ANGLE = 137.5077640500378; // golden angle in degrees
+      const scale = 16;
+
+      for (let i = 1; i <= N; i++) {
+        const angleDeg = i * PHI_ANGLE;
+        const angleRad = angleDeg * Math.PI / 180;
+        const r = Math.sqrt(i) * scale;
+        const x = cx + r * Math.cos(angleRad);
+        const y = cy + r * Math.sin(angleRad);
+
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', x.toFixed(2));
+        c.setAttribute('cy', y.toFixed(2));
+        c.setAttribute('r', 2.2);
+        c.setAttribute('fill', '#c8a84b');
+        c.classList.add('petal-dot');
+
+        // staggered delay + individual breathe phase
+        const delay = i * 0.08;
+        const breathPhase = (i * 0.37) % 4;
+        c.style.animationDelay = `${delay}s, ${delay + breathPhase}s`;
+        c.style.animationDuration = `0.6s, ${3 + (i % 3) * 0.7}s`;
+
+        svg.appendChild(c);
+      }
+    })();
+
+    // ── PHYLLOTAXIS STAGE GLYPH ──────────────────────────────────────────────
+    (function() {
+      const svg = document.getElementById('phyl-glyph');
+      const cx = 20, cy = 20;
+      const N = 12;
+      const PHI_ANGLE = 137.5077640500378;
+      const scale = 3.8;
+      for (let i = 1; i <= N; i++) {
+        const r = Math.sqrt(i) * scale;
+        const a = (i * PHI_ANGLE) * Math.PI / 180;
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', (cx + r * Math.cos(a)).toFixed(1));
+        c.setAttribute('cy', (cy + r * Math.sin(a)).toFixed(1));
+        c.setAttribute('r', 1.5);
+        c.setAttribute('fill', '#c8a84b');
+        c.setAttribute('opacity', (0.4 + (i / N) * 0.6).toFixed(2));
+        svg.appendChild(c);
+      }
+    })();
+
+    // ── FLOWER OF LIFE GLYPH ─────────────────────────────────────────────────
+    (function() {
+      const svg = document.getElementById('flower-glyph');
+      const cx = 20, cy = 20;
+      const N = 19;
+      const PHI_ANGLE = 137.5077640500378;
+      const scale = 3.0;
+      for (let i = 1; i <= N; i++) {
+        const r = Math.sqrt(i) * scale;
+        const a = (i * PHI_ANGLE) * Math.PI / 180;
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', (cx + r * Math.cos(a)).toFixed(1));
+        c.setAttribute('cy', (cy + r * Math.sin(a)).toFixed(1));
+        c.setAttribute('r', 1.2);
+        c.setAttribute('fill', '#c8a84b');
+        c.setAttribute('opacity', '0.75');
+        svg.appendChild(c);
+      }
+    })();
+
+    // ── METATRON GLYPH ───────────────────────────────────────────────────────
+    (function() {
+      const svg = document.getElementById('meta-glyph');
+      const cx = 30, cy = 20;
+      const N = 7;
+      const PHI_ANGLE = 137.5077640500378;
+      const scale = 5.5;
+      const pts = [];
+      for (let i = 1; i <= N; i++) {
+        const r = Math.sqrt(i) * scale;
+        const a = (i * PHI_ANGLE) * Math.PI / 180;
+        pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+      }
+      // lines between all pairs
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', pts[i][0].toFixed(1));
+          line.setAttribute('y1', pts[i][1].toFixed(1));
+          line.setAttribute('x2', pts[j][0].toFixed(1));
+          line.setAttribute('y2', pts[j][1].toFixed(1));
+          line.setAttribute('stroke', '#4a3f2f');
+          line.setAttribute('stroke-width', '0.8');
+          svg.appendChild(line);
+        }
+      }
+      // dots on top
+      for (const [x, y] of pts) {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', x.toFixed(1));
+        c.setAttribute('cy', y.toFixed(1));
+        c.setAttribute('r', 2);
+        c.setAttribute('fill', '#c8a84b');
+        c.setAttribute('opacity', '0.9');
+        svg.appendChild(c);
+      }
+    })();
+  </script>
+
+  <script>
+    // ── CONTROLLER / KEYBOARD NAVIGATION ─────────────────────────────────────
+    (function() {
+      const SECTIONS = ['concept','stages','controls','params','devlog','wishlist'];
+      let currentSection = -1;
+
+      // HUD
+      const hud = document.createElement('div');
+      hud.id = 'ctrl-hud';
+      Object.assign(hud.style, {
+        position: 'fixed', bottom: '18px', right: '20px',
+        fontSize: '10px', letterSpacing: '0.2em', color: 'var(--dim)',
+        fontFamily: 'Courier New, monospace', opacity: '0',
+        transition: 'opacity 0.4s', pointerEvents: 'none', zIndex: '100',
+        textAlign: 'right', lineHeight: '1.8',
+      });
+      document.body.appendChild(hud);
+
+      let hudTimer;
+      function showHud(text) {
+        hud.textContent = text;
+        hud.style.opacity = '1';
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => { hud.style.opacity = '0'; }, 2000);
+      }
+
+      function jumpTo(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showHud('→ ' + id);
+      }
+
+      function sectionNav(dir) {
+        currentSection = Math.max(-1, Math.min(SECTIONS.length - 1, currentSection + dir));
+        if (currentSection < 0) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showHud('→ top');
+        } else {
+          jumpTo(SECTIONS[currentSection]);
+        }
+      }
+
+      // ── KEYBOARD ──────────────────────────────────────────────────────────
+      const KEY_SCROLL_AMOUNT = 120;
+
+      document.addEventListener('keydown', function(e) {
+        // number keys 1–6 → jump to section
+        if (e.key >= '1' && e.key <= '6' && !e.ctrlKey && !e.metaKey) {
+          const idx = parseInt(e.key) - 1;
+          currentSection = idx;
+          jumpTo(SECTIONS[idx]);
+          return;
+        }
+        // 0 → top
+        if (e.key === '0') {
+          currentSection = -1;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showHud('→ top');
+          return;
+        }
+        switch (e.key) {
+          case 'ArrowDown':  case 'j':
+            window.scrollBy({ top:  KEY_SCROLL_AMOUNT, behavior: 'smooth' }); break;
+          case 'ArrowUp':   case 'k':
+            window.scrollBy({ top: -KEY_SCROLL_AMOUNT, behavior: 'smooth' }); break;
+          case 'ArrowRight': case 'l':
+            e.preventDefault(); sectionNav(+1); break;
+          case 'ArrowLeft':  case 'h':
+            e.preventDefault(); sectionNav(-1); break;
+          case 'Home': case 'g':
+            currentSection = -1;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showHud('→ top'); break;
+          case 'End': case 'G':
+            currentSection = SECTIONS.length - 1;
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            showHud('→ end'); break;
+          case '?':
+            showHud('0 top · 1–6 sections\nh/l ← → sections\nj/k ↑↓ scroll');
+            break;
+        }
+      });
+
+      // ── GAMEPAD ───────────────────────────────────────────────────────────
+      // standard mapping: axes 0-1 = left stick, axes 2-3 = right stick
+      // buttons: 12=up 13=down 14=left 15=right (d-pad), 0=A 1=B
+      let gpIndex = null;
+      let gpLoop = null;
+      const BTN_COOLDOWN = 250;
+      let lastBtnTime = {};
+
+      window.addEventListener('gamepadconnected', function(e) {
+        gpIndex = e.gamepad.index;
+        showHud('controller connected');
+        if (!gpLoop) startGpLoop();
+      });
+
+      window.addEventListener('gamepaddisconnected', function(e) {
+        if (e.gamepad.index === gpIndex) {
+          gpIndex = null;
+          showHud('controller disconnected');
+        }
+      });
+
+      function gpPressed(btn, now) {
+        if (!btn.pressed) return false;
+        if (now - (lastBtnTime[btn] || 0) < BTN_COOLDOWN) return false;
+        lastBtnTime[btn] = now;
+        return true;
+      }
+
+      function startGpLoop() {
+        let lastBtnPressed = {};
+        function tick() {
+          gpLoop = requestAnimationFrame(tick);
+          if (gpIndex === null) return;
+          const gp = navigator.getGamepads()[gpIndex];
+          if (!gp) return;
+          const now = Date.now();
+
+          // d-pad or left stick for section navigation
+          const dUp    = gp.buttons[12]?.pressed;
+          const dDown  = gp.buttons[13]?.pressed;
+          const dLeft  = gp.buttons[14]?.pressed;
+          const dRight = gp.buttons[15]?.pressed;
+          const stickY = gp.axes[1] || 0;
+
+          // left/right d-pad → section jump (with cooldown)
+          if (dRight && now - (lastBtnPressed.right || 0) > BTN_COOLDOWN) {
+            lastBtnPressed.right = now; sectionNav(+1);
+          }
+          if (dLeft && now - (lastBtnPressed.left || 0) > BTN_COOLDOWN) {
+            lastBtnPressed.left = now; sectionNav(-1);
+          }
+
+          // up/down d-pad → scroll
+          if (dDown && now - (lastBtnPressed.down || 0) > 80) {
+            lastBtnPressed.down = now;
+            window.scrollBy({ top: KEY_SCROLL_AMOUNT });
+          }
+          if (dUp && now - (lastBtnPressed.up || 0) > 80) {
+            lastBtnPressed.up = now;
+            window.scrollBy({ top: -KEY_SCROLL_AMOUNT });
+          }
+
+          // left stick Y → scroll (analog)
+          if (Math.abs(stickY) > 0.2) {
+            window.scrollBy({ top: stickY * 14 });
+          }
+
+          // A button (0) → next section
+          if (gp.buttons[0]?.pressed && now - (lastBtnPressed.a || 0) > BTN_COOLDOWN) {
+            lastBtnPressed.a = now; sectionNav(+1);
+          }
+          // B button (1) → prev section
+          if (gp.buttons[1]?.pressed && now - (lastBtnPressed.b || 0) > BTN_COOLDOWN) {
+            lastBtnPressed.b = now; sectionNav(-1);
+          }
+        }
+        tick();
+      }
+
+      // show hint on load
+      setTimeout(() => showHud('press ? for keys'), 1800);
+    })();
+  </script>
+</body>
+</html>
